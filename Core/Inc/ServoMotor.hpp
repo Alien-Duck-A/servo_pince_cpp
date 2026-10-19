@@ -5,6 +5,11 @@
  *      Author: davi
  */
 #include "usart.h"
+#include "INST.h"
+#include "SCS.h"
+#include "SCSCL.h"
+#include "SMS_STS.h"
+#include "HLS.h"
 #include <stdio.h>
 
 #ifndef INC_SERVOMOTOR_HPP_
@@ -13,19 +18,18 @@
 class ServoMotor {
 public:
 	ServoMotor() = delete;
-	ServoMotor(UART_HandleTypeDef* uartHandle);
 	ServoMotor(UART_HandleTypeDef* uartHandle, uint8_t motorId);
 	~ServoMotor();
-	void rotate(size_t speed, size_t degree);
+	void rotate(int speed, int degree);
 	void stop();
 private:
 	UART_HandleTypeDef *uHandle = nullptr;
 	const uint8_t motorId;
 	//Driver attribute tb determined
 
-	uint8_t getPosition();
-	uint8_t getSpeed();
-	uint8_t getCurrent();
+	int getPosition();
+	int getSpeed();
+	int getCurrent();
 };
 
 #endif /* INC_SERVOMOTOR_HPP_ */
