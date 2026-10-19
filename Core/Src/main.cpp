@@ -109,7 +109,7 @@ int main(void)
   for (int i = 0; i < 100; i++){
 	  l1.brighten_light();
   }
-  l1.brighten_light()
+  l1.brighten_light();
   for (int i = 0; i < 100; i++){
 	  l1.dim_light();
   }

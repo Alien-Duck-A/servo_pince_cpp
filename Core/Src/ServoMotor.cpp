@@ -6,10 +6,12 @@
  */
 
 #include <ServoMotor.hpp>
+#include
 
-ServoMotor::ServoMotor() {
+ServoMotor::ServoMotor(UART_HandleTypeDef* uartHandle) : uHandle(uartHandle), motorId()
+{
 	// TODO Auto-generated constructor stub
-
+	//read ID from memory and set motor
 }
 
 ServoMotor::~ServoMotor() {

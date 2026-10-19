@@ -12,8 +12,10 @@
 
 class ServoMotor {
 public:
+	ServoMotor() = delete;
 	ServoMotor(UART_HandleTypeDef* uartHandle);
-	virtual ~ServoMotor();
+	ServoMotor(UART_HandleTypeDef* uartHandle, uint8_t motorId);
+	~ServoMotor();
 	void rotate(size_t speed, size_t degree);
 	void stop();
 private:
@@ -23,6 +25,7 @@ private:
 
 	uint8_t getPosition();
 	uint8_t getSpeed();
+	uint8_t getCurrent();
 };
 
 #endif /* INC_SERVOMOTOR_HPP_ */
