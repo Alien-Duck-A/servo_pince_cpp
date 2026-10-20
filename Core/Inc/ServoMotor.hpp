@@ -20,12 +20,13 @@ public:
 	ServoMotor() = delete;
 	ServoMotor(UART_HandleTypeDef* uartHandle, uint8_t motorId);
 	~ServoMotor();
-	void rotate(int speed, int degree);
+	void rotate(uint16_t speed, uint16_t degree);
 	void stop();
 private:
 	UART_HandleTypeDef *uHandle = nullptr;
 	const uint8_t motorId;
 	//Driver attribute tb determined
+	void writeBuf(uint8_t MemAddr, uint8_t *nDat, uint8_t nLen, uint8_t Fun);
 
 	int getPosition();
 	int getSpeed();

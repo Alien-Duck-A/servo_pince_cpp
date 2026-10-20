@@ -8,6 +8,10 @@
 #ifndef _SCSCL_H
 #define _SCSCL_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include <stdint.h>
 
 //内存表定义
@@ -66,5 +70,9 @@ extern int ReadVoltage(int ID);//读电压
 extern int ReadTemper(int ID);//读温度
 extern int ReadMove(int ID);//读移动状态
 extern int ReadCurrent(int ID);//读电流
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif
