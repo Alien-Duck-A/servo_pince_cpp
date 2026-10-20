@@ -11,6 +11,14 @@
 #define MAX_RPM 54
 #define MAX_STEP_PER_S 1500
 
+#define TAR_LOCAT_ADD 0x2A
+#define RUN_SPEED_ADD 0x2E
+#define CUR_LOCAT_ADD 0x38
+#define CUR_SPEED_ADD 0x3A
+#define CUR_VOLT_ADD 0x3E
+
+
+// 2 bytes for runtime, 2 for run speed, 2 for current location, 2 current speed, 2 current load, 2 voltage
 static uint8_t Mem[SCSCL_PRESENT_CURRENT_H-SCSCL_PRESENT_POSITION_L+1];//70-56+1 to find size to hold all elements in telemetry registers
 
 
@@ -24,12 +32,14 @@ void ServoMotor::rotate(uint16_t rpmSpeed, uint16_t degree){
 	uint16_t targetPos = (degree*2500)/537 % MAX_STEPS;
 	uint16_t stepSpeed = rpmSpeed*MAX_STEP_PER_S/MAX_RPM;
 
-	WritePos(this->motorId, targetPos, 0, stepSpeed);
-
+	//WritePos(this->motorId, targetPos, 0, stepSpeed);
+	Mem[]
 }
 
 void ServoMotor::stop(){
-	WritePos(this->motorId, 0, 0, 0);
+	Mem[2] = 0x00;
+	Mem[3] = 0x00;
+	this->writeBuf(RUN_SPEED_ADD, Mem, 2, INST_WRITE);
 }
 
 int ServoMotor::getPosition(){
@@ -51,7 +61,7 @@ void ServoMotor::writeBuf(uint8_t MemAddr, uint8_t *nDat, uint8_t nLen, uint8_t 
 	uint8_t CheckSum = 0;
 	bBuf[0] = 0xff;
 	bBuf[1] = 0xff;
-	bBuf[2] = ID;
+	bBuf[2] = this->motorId;
 	bBuf[4] = Fun;
 	if(nDat){
 		msgLen += nLen + 1;
@@ -63,7 +73,7 @@ void ServoMotor::writeBuf(uint8_t MemAddr, uint8_t *nDat, uint8_t nLen, uint8_t 
 		bBuf[3] = msgLen;
 		writeSCS(bBuf, 5);
 	}
-	CheckSum = ID + msgLen + Fun + MemAddr;
+	CheckSum = this->motorId + msgLen + Fun + MemAddr;
 	if(nDat){
 		for(i=0; i<nLen; i++){
 			CheckSum += nDat[i];
@@ -72,6 +82,13 @@ void ServoMotor::writeBuf(uint8_t MemAddr, uint8_t *nDat, uint8_t nLen, uint8_t 
 	}
 	CheckSum = ~CheckSum;
 	writeSCS(&CheckSum, 1);
+}
+int ServoMotor::writeSCS(uint8_t* data, int len){
+	if (data == nullptr){
+		return 0;
+	}
+	HAL_UART_Transmit(this->uHandle, nDat, (uint16_t)nLen, 100);
+	return 1;
 }
 
 ServoMotor::~ServoMotor() {
