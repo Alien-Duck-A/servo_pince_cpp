@@ -6,89 +6,166 @@
  */
 
 #include <ServoMotor.hpp>
-#define MAX_ANGLE 220
-#define MAX_STEPS 1024
-#define MAX_RPM 54
-#define MAX_STEP_PER_S 1500
 
-#define TAR_LOCAT_ADD 0x2A
-#define RUN_SPEED_ADD 0x2E
-#define CUR_LOCAT_ADD 0x38
-#define CUR_SPEED_ADD 0x3A
-#define CUR_VOLT_ADD 0x3E
+#define READ 0x02
+#define WRITE 0x03
+
+#define MAX_ANGLE 360
+#define MAX_STEPS 4096
+#define MAX_RPM 50
+#define MAX_STEP_PER_S 3400
+
+#define OPER_SPE_REG 0x2E //2 bytes
+#define TARG_LOC_REG 0x2A
+#define CURR_LOC_REG 0x38
+#define CURR_SPE_REG 0x3A
+#define CURR_CUR_REG 0x45
 
 
-// 2 bytes for runtime, 2 for run speed, 2 for current location, 2 current speed, 2 current load, 2 voltage
-static uint8_t Mem[SCSCL_PRESENT_CURRENT_H-SCSCL_PRESENT_POSITION_L+1];//70-56+1 to find size to hold all elements in telemetry registers
-
-
-ServoMotor::ServoMotor(UART_HandleTypeDef* uartHandle, uint8_t id) : uHandle(uartHandle), motorId(id)
+ServoMotor::ServoMotor(UART_HandleTypeDef* uartHandle, uint8_t id) : uHandle_(uartHandle), motorId_(id)
 {
 	// TODO Auto-generated constructor stub
 }
 
-void ServoMotor::rotate(uint16_t rpmSpeed, uint16_t degree){
-	degree %= MAX_ANGLE;
-	uint16_t targetPos = (degree*2500)/537 % MAX_STEPS;
-	uint16_t stepSpeed = rpmSpeed*MAX_STEP_PER_S/MAX_RPM;
-
-	//WritePos(this->motorId, targetPos, 0, stepSpeed);
-	Mem[]
+int16_t ServoMotor::bytesToInt(uint8_t low, uint8_t high) const {
+    return (int16_t)((high << 8) | low);
 }
 
+void ServoMotor::degToStepAndTurn(const int degree, uint16_t* stepsR, int8_t* turnsR){
+	//minimum res angle == 0.087890625 == STEPS_PER_DEG_DEN/STEPS_PER_DEG_NUM -> inverse for deg to step
+	static constexpr uint32_t STEPS_PER_DEG_NUM = 4096;
+	static constexpr uint32_t STEPS_PER_DEG_DEN = 360;
+
+	uint16_t deg = (degree % 360 < 0) ? uint16_t(-degree % 360): uint16_t(degree % 360);
+
+	*stepsR = ((uint32_t)deg*STEPS_PER_DEG_NUM)/STEPS_PER_DEG_DEN;
+	*turnsR = degree/360;
+	return;
+}
+
+void ServoMotor::rpmToStepSpeed(const uint16_t rpmSpeed, uint16_t* stepSpeedR){
+	static constexpr uint8_t ratio = MAX_STEP_PER_S/MAX_RPM;
+	*stepSpeedR = rpmSpeed * ratio;
+	return;
+}
+
+void ServoMotor::rotate(uint16_t rpmSpeed, int degree){
+	uint16_t steps = 0, stepSpeed = 0;
+	int8_t turns = 0;
+
+	if (rpmSpeed > MAX_RPM) rpmSpeed = MAX_RPM;
+
+	degToStepAndTurn(degree, &steps, &turns);
+	rpmToStepSpeed(rpmSpeed, &stepSpeed);
+
+	if (stepSpeed == 0 || (steps == 0 && turns == 0)) return;
+
+	// Total move size in steps (magnitude only)
+	uint32_t total = (uint32_t)(turns < 0 ? -turns : turns) * MAX_STEPS + steps;
+	if (total > 0x7FFF) total = 0x7FFF;              // 15-bit magnitude (~8 turns max)
+
+	// Step mode: bit 15 = direction
+	uint16_t stepVal = (uint16_t)total;
+	if (degree < 0) stepVal |= 0x8000;
+
+	// 6 bytes starting at 0x2A: steps, time, speed (low byte first)
+	uint8_t buf[6] = {
+		(uint8_t)(stepVal & 0xFF),   (uint8_t)(stepVal >> 8),    // 0x2A steps
+		0x00,                        0x00,                       // 0x2C time = 0 (use speed)
+		(uint8_t)(stepSpeed & 0xFF), (uint8_t)(stepSpeed >> 8)   // 0x2E speed
+	};
+
+	sendPacket(buildPacket(TARG_LOC_REG, buf, sizeof(buf), WRITE));
+}
+
+
+//sets speed to 0 and doesn't touch anything else
 void ServoMotor::stop(){
-	Mem[2] = 0x00;
-	Mem[3] = 0x00;
-	this->writeBuf(RUN_SPEED_ADD, Mem, 2, INST_WRITE);
+	uint8_t speed[2] = {0x00, 0x00};
+	Packet p = buildPacket(OPER_SPE_REG, speed, 2, INST_WRITE);
+
+	sendPacket(p);
+	return;
 }
 
-int ServoMotor::getPosition(){
-	return ReadPos((int)this->motorId);
+bool ServoMotor::getPosition(int16_t &pos) const {
+	if(!readTwoBytes(CURR_LOC_REG, pos)) return false;
+	return true;
 }
 
-int ServoMotor::getSpeed(){
-	return ReadSpeed((int)this->motorId);
+bool ServoMotor::getSpeed(int16_t &speed) const{
+	if(!readTwoBytes(CURR_SPE_REG, speed)) return false;
+	return true;
 }
 
-int ServoMotor::getCurrent(){
-	return ReadCurrent((int)this->motorId);
+bool ServoMotor::getCurrent(int16_t &current) const{
+	if(!readTwoBytes(CURR_CUR_REG, current)) return false;
+	return true;
 }
 
-void ServoMotor::writeBuf(uint8_t MemAddr, uint8_t *nDat, uint8_t nLen, uint8_t Fun){
-	uint8_t i;
+bool ServoMotor::readTwoBytes(uint8_t MemAddr, int16_t &out) const {
+	uint8_t count = 2;
+	Packet p = buildPacket(MemAddr, &count, 1, READ);
+
+	__HAL_UART_CLEAR_OREFLAG(uHandle_);
+	__HAL_UART_FLUSH_DRREGISTER(uHandle_);
+	this->sendPacket(p);
+
+	Packet rPac{};
+	uint8_t *rx = rPac.data;
+	if (HAL_UART_Receive(this->uHandle_, rPac.data, 8, 1000) != HAL_OK){
+		return false;
+	}
+	if (rPac.data[0] != 0xff || rPac.data[1] != 0xff) {
+			return false; }
+	uint8_t sum = rx[2] + rx[3] + rx[4] + rx[5] + rx[6];
+	if (uint8_t(~sum) != rx[7]) return false;
+	else{
+		out = bytesToInt(rPac.data[5], rPac.data[6]);
+		return true;
+	}
+}
+
+Packet ServoMotor::buildPacket(uint8_t MemAddr, const uint8_t *data, uint8_t nData, uint8_t Fun) const {
 	uint8_t msgLen = 2;
-	uint8_t bBuf[6];
-	uint8_t CheckSum = 0;
-	bBuf[0] = 0xff;
-	bBuf[1] = 0xff;
-	bBuf[2] = this->motorId;
-	bBuf[4] = Fun;
-	if(nDat){
-		msgLen += nLen + 1;
-		bBuf[3] = msgLen;
-		bBuf[5] = MemAddr;
-		writeSCS(bBuf, 6);
+	Packet pac{};
+
+	if (nData > 0 && data == nullptr) return pac;
+	if (nData + 7u > MAX_PACKET_LEN)    return pac;
+
+	pac.data[0] = 0xff;
+	pac.data[1] = 0xff;
+	pac.data[2] = this->motorId_;
+	pac.data[4] = Fun;
+
+	if(data){
+		msgLen += nData + 1;
+		pac.data[3] = msgLen;
+		pac.data[5] = MemAddr;
+		pac.pLen = 6;
 
 	}else{
-		bBuf[3] = msgLen;
-		writeSCS(bBuf, 5);
+		pac.data[3] = msgLen;
+		pac.pLen = 5;
 	}
-	CheckSum = this->motorId + msgLen + Fun + MemAddr;
-	if(nDat){
-		for(i=0; i<nLen; i++){
-			CheckSum += nDat[i];
-		}
-		writeSCS(nDat, nLen);
+	uint8_t sum = this->motorId_ + pac.data[3] + Fun;
+	if (data) sum += MemAddr;
+	uint8_t i = pac.pLen;
+
+	for (uint8_t k = 0; k < nData; ++k) {
+		pac.data[i++] = data[k];
+		sum += data[k];
 	}
-	CheckSum = ~CheckSum;
-	writeSCS(&CheckSum, 1);
+	pac.data[i++] = ~sum;
+	pac.pLen = i;
+	return pac;
 }
-int ServoMotor::writeSCS(uint8_t* data, int len){
-	if (data == nullptr){
-		return 0;
-	}
-	HAL_UART_Transmit(this->uHandle, nDat, (uint16_t)nLen, 100);
-	return 1;
+
+void ServoMotor::sendPacket(const Packet& p) const {
+	if (this->uHandle_ == nullptr || p.pLen == 0) return;
+
+	HAL_UART_Transmit(this->uHandle_, p.data, p.pLen, 50);
+		return;
 }
 
 ServoMotor::~ServoMotor() {

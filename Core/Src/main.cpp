@@ -25,6 +25,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <led.hpp>
+#include <ServoMotor.hpp>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -95,25 +96,13 @@ int main(void)
   led l1 = led(&huart2, &htim1, TIM_CHANNEL_1);
   l1.set_step(1);
 
-  //partie 1
+  ServoMotor motor = ServoMotor(&huart6, 1);
+  motor.rotate(10, 20);
   l1.set_brightness(100);
-  HAL_Delay(1000);
-  l1.set_brightness(60);
-  HAL_Delay(1000);
-  l1.set_brightness(10);
-  HAL_Delay(1000);
-  l1.turn_off();
-  HAL_Delay(1000);
 
-  //partie 2
-  for (int i = 0; i < 100; i++){
-	  l1.brighten_light();
-  }
-  l1.brighten_light();
-  for (int i = 0; i < 100; i++){
-	  l1.dim_light();
-  }
-  l1.dim_light();
+  motor.rotate(10, 180);
+  motor.rotate(10, 360);
+  l1.turn_off();
   /* USER CODE END 2 */
 
   /* Infinite loop */
