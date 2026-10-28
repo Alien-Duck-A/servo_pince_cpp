@@ -20,6 +20,7 @@
 #define CURR_LOC_REG 0x38
 #define CURR_SPE_REG 0x3A
 #define CURR_CUR_REG 0x45
+#define OPER_MOD_REG 0x21
 
 
 ServoMotor::ServoMotor(UART_HandleTypeDef* uartHandle, uint8_t id) : uHandle_(uartHandle), motorId_(id)
@@ -28,18 +29,24 @@ ServoMotor::ServoMotor(UART_HandleTypeDef* uartHandle, uint8_t id) : uHandle_(ua
 }
 
 int16_t ServoMotor::bytesToInt(uint8_t low, uint8_t high) const {
-    return (int16_t)((high << 8) | low);
+	uint16_t raw = (uint16_t(high) << 8) | low;
+	int16_t rInt = raw & 0x7FFF;
+	return (raw & 0x8000) ? -rInt : rInt;
 }
 
+bool ServoMotor::setOperationMode(MotorMode mode){
+	uint8_t m = static_cast<uint8_t>(mode);
+	return writeAndAck(buildPacket(OPER_MOD_REG, &m, 1, WRITE));
+}
+
+
 void ServoMotor::degToStepAndTurn(const int degree, uint16_t* stepsR, int8_t* turnsR){
-	//minimum res angle == 0.087890625 == STEPS_PER_DEG_DEN/STEPS_PER_DEG_NUM -> inverse for deg to step
-	static constexpr uint32_t STEPS_PER_DEG_NUM = 4096;
-	static constexpr uint32_t STEPS_PER_DEG_DEN = 360;
+	//minimum res angle == 0.087890625 == MAX_ANGLE/MAX_STEPS -> inverse for deg to step
 
-	uint16_t deg = (degree % 360 < 0) ? uint16_t(-degree % 360): uint16_t(degree % 360);
+	uint16_t deg = (degree % MAX_ANGLE < 0) ? uint16_t(-degree % MAX_ANGLE): uint16_t(degree % MAX_ANGLE);
 
-	*stepsR = ((uint32_t)deg*STEPS_PER_DEG_NUM)/STEPS_PER_DEG_DEN;
-	*turnsR = degree/360;
+	*stepsR = ((uint32_t)deg*MAX_STEPS)/MAX_ANGLE;
+	*turnsR = degree/MAX_ANGLE;
 	return;
 }
 
@@ -49,7 +56,11 @@ void ServoMotor::rpmToStepSpeed(const uint16_t rpmSpeed, uint16_t* stepSpeedR){
 	return;
 }
 
-void ServoMotor::rotate(uint16_t rpmSpeed, int degree){
+void ServoMotor::continuousRotate(int16_t speed){
+
+}
+
+bool ServoMotor::rotateToDeg(uint16_t rpmSpeed, int degree){
 	uint16_t steps = 0, stepSpeed = 0;
 	int8_t turns = 0;
 
@@ -58,7 +69,7 @@ void ServoMotor::rotate(uint16_t rpmSpeed, int degree){
 	degToStepAndTurn(degree, &steps, &turns);
 	rpmToStepSpeed(rpmSpeed, &stepSpeed);
 
-	if (stepSpeed == 0 || (steps == 0 && turns == 0)) return;
+	if (stepSpeed == 0 || (steps == 0 && turns == 0)) return false;
 
 	// Total move size in steps (magnitude only)
 	uint32_t total = (uint32_t)(turns < 0 ? -turns : turns) * MAX_STEPS + steps;
@@ -75,14 +86,14 @@ void ServoMotor::rotate(uint16_t rpmSpeed, int degree){
 		(uint8_t)(stepSpeed & 0xFF), (uint8_t)(stepSpeed >> 8)   // 0x2E speed
 	};
 
-	sendPacket(buildPacket(TARG_LOC_REG, buf, sizeof(buf), WRITE));
+	return writeAndAck(buildPacket(TARG_LOC_REG, buf, sizeof(buf), WRITE));
 }
 
 
 //sets speed to 0 and doesn't touch anything else
 void ServoMotor::stop(){
 	uint8_t speed[2] = {0x00, 0x00};
-	Packet p = buildPacket(OPER_SPE_REG, speed, 2, INST_WRITE);
+	Packet p = buildPacket(OPER_SPE_REG, speed, 2, WRITE);
 
 	sendPacket(p);
 	return;
@@ -126,6 +137,22 @@ bool ServoMotor::readTwoBytes(uint8_t MemAddr, int16_t &out) const {
 	}
 }
 
+bool ServoMotor::writeAndAck(const Packet& p) const{
+	if (p.pLen == 0) return false;
+
+	__HAL_UART_CLEAR_OREFLAG(this->uHandle_);
+	__HAL_UART_FLUSH_DRREGISTER(this->uHandle_);
+	sendPacket(p);
+
+	uint8_t rx[6];
+	if(HAL_UART_Receive(this->uHandle_, rx, sizeof(rx), 20) != HAL_OK) return false;
+
+	if (rx[0] != 0xFF || rx[1] != 0xFF) return false;
+	if (rx[2] != motorId_ || rx[3] != 2) return false;
+	if (uint8_t(~(rx[2] + rx[3] + rx[4])) != rx[5]) return false;
+	return rx[4] == 0;		// 0 = no error flags
+}
+
 Packet ServoMotor::buildPacket(uint8_t MemAddr, const uint8_t *data, uint8_t nData, uint8_t Fun) const {
 	uint8_t msgLen = 2;
 	Packet pac{};
@@ -161,11 +188,10 @@ Packet ServoMotor::buildPacket(uint8_t MemAddr, const uint8_t *data, uint8_t nDa
 	return pac;
 }
 
-void ServoMotor::sendPacket(const Packet& p) const {
-	if (this->uHandle_ == nullptr || p.pLen == 0) return;
+bool ServoMotor::sendPacket(const Packet& p) const {
+	if (this->uHandle_ == nullptr || p.pLen == 0) return false;
 
-	HAL_UART_Transmit(this->uHandle_, p.data, p.pLen, 50);
-		return;
+	return HAL_UART_Transmit(this->uHandle_, p.data, p.pLen, 50) == HAL_OK;
 }
 
 ServoMotor::~ServoMotor() {

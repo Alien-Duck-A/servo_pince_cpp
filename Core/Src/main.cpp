@@ -94,14 +94,16 @@ int main(void)
   MX_USART6_UART_Init();
   /* USER CODE BEGIN 2 */
   led l1 = led(&huart2, &htim1, TIM_CHANNEL_1);
-  l1.set_step(1);
+  l1.set_brightness(100);
+  HAL_Delay(1000);
+  l1.turn_off();
+  HAL_Delay(1000);
 
   ServoMotor motor = ServoMotor(&huart6, 1);
-  motor.rotate(10, 20);
-  l1.set_brightness(100);
 
-  motor.rotate(10, 180);
-  motor.rotate(10, 360);
+  if (!motor.rotateToDeg(10, 180)) l1.turn_on();
+
+  HAL_Delay(1000);
   l1.turn_off();
   /* USER CODE END 2 */
 
