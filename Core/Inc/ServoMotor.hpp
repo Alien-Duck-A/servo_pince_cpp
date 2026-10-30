@@ -13,12 +13,6 @@
 
 #define MAX_PACKET_LEN 32
 
-#ifdef DEBUG
-#define PRIVATE public
-#else
-#define PRIVATE private
-#endif
-
 struct Packet {
 	uint8_t data[MAX_PACKET_LEN];//MAX_PACKET_LEN can be increased as needed
 	uint8_t pLen = 0;
@@ -36,7 +30,7 @@ public:
 	bool rotateToDeg(uint16_t speed, int degree);
 	void continuousRotate(int16_t speed);
 	void stop();
-PRIVATE:
+public:
 	UART_HandleTypeDef *uHandle_ = nullptr;
 	const uint8_t motorId_;
 	//Driver attribute tb determined

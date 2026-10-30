@@ -52,7 +52,14 @@
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
-
+void uint8ToHexStr(uint8_t num, uint8_t* arr){
+	const uint8_t digits[] = "0123456789ABCDEF";
+	arr[0] = '0';
+	arr[1] = 'x';
+	arr[2] = digits[num >> 4];
+	arr[3] = digits[num & 0x0f];
+	arr[4] = ' ';
+}
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -93,18 +100,25 @@ int main(void)
   MX_USART2_UART_Init();
   MX_USART6_UART_Init();
   /* USER CODE BEGIN 2 */
-  led l1 = led(&huart2, &htim1, TIM_CHANNEL_1);
-  l1.set_brightness(100);
+  //led l1 = led(&huart2, &htim1, TIM_CHANNEL_1);
+  //l1.set_brightness(100);
   HAL_Delay(1000);
-  l1.turn_off();
+  //l1.turn_off();
   HAL_Delay(1000);
-
   ServoMotor motor = ServoMotor(&huart6, 1);
 
-  if (!motor.rotateToDeg(10, 180)) l1.turn_on();
+  uint8_t location[] = {0x12, 0x35};
+  uint8_t text[10];
+  uint8_t i = 0;
+  Packet targetLocation = motor.buildPacket(0x2A, location, 2, 0x03);
+  for (uint8_t loc : targetLocation.data){
+  	  uint8ToHexStr(loc,&(text[i]));
+  	  HAL_UART_Transmit(&huart2, &(text[i]), 10, 100);
+  	  i += 5;
+  }
 
   HAL_Delay(1000);
-  l1.turn_off();
+  //l1.turn_off();
   /* USER CODE END 2 */
 
   /* Infinite loop */
