@@ -94,15 +94,33 @@ int main(void)
   MX_USART6_UART_Init();
   /* USER CODE BEGIN 2 */
   led l1 = led(&huart2, &htim1, TIM_CHANNEL_1);
-  l1.set_step(1);
+  l1.turn_on();
+  HAL_Delay(1000);
+  l1.turn_off();
+/*
+  uint8_t frame[] = {
+      0xFF, 0xFF,   // header
+      0x01,         // ID
+      0x09,         // length = 7 params + 2
+      0x03,         // WRITE DATA
+      0x2A,         // goal position address
+      0x00, 0x08,   // position = 2048 (little-endian)
+      0x00, 0x00,   // time = 0 (2 bytes)
+      0xE8, 0x03,   // speed = 1000
+      0xD5          // checksum
+  };
+  HAL_UART_Transmit(&huart6, frame, sizeof(frame), 200);
+*/
 
   ServoMotor motor = ServoMotor(&huart6, 1);
-  motor.rotate(10, 20);
-  l1.set_brightness(100);
+  if(motor.setMode(ServoMode::Step)) l1.turn_on();
+  HAL_Delay(1000);
+  if(motor.rotate(90, 20)) l1.set_brightness(50);
+  HAL_Delay(500);
+  if(motor.rotate(180, 20)) l1.set_brightness(0);
+  HAL_Delay(500);
+  l1.turn_on();
 
-  motor.rotate(10, 180);
-  motor.rotate(10, 360);
-  l1.turn_off();
   /* USER CODE END 2 */
 
   /* Infinite loop */

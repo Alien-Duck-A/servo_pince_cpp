@@ -16,6 +16,10 @@
 #define INC_SERVOMOTOR_HPP_
 #define MAX_PACKET_LEN 32
 
+enum class ServoMode : uint8_t {
+	Position = 0, Speed = 1, Pwm = 2, Step = 3
+};
+
 struct Packet {
 	uint8_t data[MAX_PACKET_LEN];//can be increased as needed
 	uint8_t pLen = 0;
@@ -26,11 +30,12 @@ public:
 	ServoMotor() = delete;
 	ServoMotor(UART_HandleTypeDef* uartHandle, uint8_t motorId);
 	~ServoMotor();
-	void rotate(uint16_t speed, int degree);
+	bool rotate(uint16_t speed, int degree);
 	void stop();
-private:
+public:
 	UART_HandleTypeDef *uHandle_ = nullptr;
 	const uint8_t motorId_;
+	ServoMode motorMode_;
 	//Driver attribute tb determined
 	Packet buildPacket(uint8_t MemAddr, const uint8_t *data, uint8_t nData, uint8_t Fun) const;
 	void sendPacket(const Packet& p) const;
@@ -38,6 +43,9 @@ private:
 	void degToStepAndTurn(const int degree, uint16_t* stepsR, int8_t* turnsR);
 	int16_t bytesToInt(uint8_t low, uint8_t high) const;
 	bool readTwoBytes(uint8_t MemAddr, int16_t &out) const;
+
+	bool getMode(ServoMode &mode) const;
+	bool setMode(ServoMode mode);
 
 	bool getPosition(int16_t &pos) const;
 	bool getSpeed(int16_t &speed) const;
