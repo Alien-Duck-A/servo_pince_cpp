@@ -52,7 +52,14 @@
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
-
+void uint8ToHexStr(uint8_t num, uint8_t* arr){
+	const uint8_t digits[] = "0123456789ABCDEF";
+	arr[0] = '0';
+	arr[1] = 'x';
+	arr[2] = digits[num >> 4];
+	arr[3] = digits[num & 0x0f];
+	arr[4] = ' ';
+}
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
