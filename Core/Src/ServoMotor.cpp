@@ -54,12 +54,13 @@ void ServoMotor::rpmToStepSpeed(const uint16_t rpmSpeed, uint16_t* stepSpeedR){
 bool ServoMotor::rotate(uint16_t rpmSpeed, int16_t degree){
 	uint16_t steps = 0, stepSpeed = 0;
 	int8_t turns = 0;
-
 	if(rpmSpeed == 0) return false;
 
 	if (rpmSpeed > MAX_RPM) rpmSpeed = MAX_RPM;
 
 	if (!ensureStepMode()) return false;
+
+	//if(!this->stop()) return false;
 
 	degToStepAndTurn(degree, &steps, &turns);
 	rpmToStepSpeed(rpmSpeed, &stepSpeed);
@@ -86,18 +87,12 @@ bool ServoMotor::rotate(uint16_t rpmSpeed, int16_t degree){
 
 
 //sets speed to 0 and mode to stepMode
-void ServoMotor::stop(){
-	bool success = false;
-	if (motorMode_ != ServoMode::Step){
-		success = setMode(ServoMode::Step);
-		if (success)motorMode_ = ServoMode::Step;
-		else return;
-	}
-	uint8_t speed[2] = {0x00, 0x00};
-	Packet p = buildPacket(OPER_SPE_REG, speed, 2, WRITE);
-
-	sendPacket(p);
-	return;
+bool ServoMotor::stop(){
+	uint8_t off = 0, on = 1;
+	if(!this->sendPacket(buildPacket(TORQUE_REG, &off, 1, WRITE))) return false;
+	HAL_Delay(20);
+	return sendPacket(buildPacket(TORQUE_REG, &on, 1, WRITE));
+	HAL_Delay(20);
 }
 
 bool ServoMotor::getMode(ServoMode &mode) const {
@@ -207,6 +202,25 @@ Packet ServoMotor::buildPacket(uint8_t MemAddr, const uint8_t *data, uint8_t nDa
 	pac.data[i++] = ~sum;
 	pac.pLen = i;
 	return pac;
+}
+
+bool ServoMotor::readAck(uint8_t* error) const {
+  HAL_HalfDuplex_EnableReceiver(uHandle_);
+  __HAL_UART_CLEAR_OREFLAG(uHandle_);
+  __HAL_UART_FLUSH_DRREGISTER(uHandle_);
+
+  uint8_t rx[6];
+  if (HAL_UART_Receive(uHandle_, rx, sizeof(rx), 20) != HAL_OK) return false;
+
+  if (rx[0] != 0xFF || rx[1] != 0xFF) return false;   // header
+  if (rx[2] != motorId_)              return false;   // reply from the right servo
+  if (rx[3] != 0x02)                  return false;   // LEN = ERR + CHK
+
+  uint8_t sum = rx[2] + rx[3] + rx[4];
+  if (uint8_t(~sum) != rx[5]) return false;           // checksum
+
+  if (error) *error = rx[4];
+  return rx[4] == 0;                                  // 0 = no error reported
 }
 
 bool ServoMotor::sendPacket(const Packet& p) const {

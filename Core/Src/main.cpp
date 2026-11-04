@@ -104,15 +104,14 @@ int main(void)
 
   if(motor.init()) l1.turn_on();
 
-  motor.rotate(40, -360);
-  HAL_Delay(3000);
-  motor.rotate(40, 460);
-  HAL_Delay(3000);
-  motor.rotate(40, 360);
-  HAL_Delay(3000);
-  motor.rotate(40, 360);
+  motor.rotate(50, -2879);
+  HAL_Delay(5000);
+  HAL_Delay(5000);
+  HAL_Delay(5000);
+  motor.rotate(50, 2979);
   /* USER CODE END 2 */
 
+  l1.turn_off();
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)

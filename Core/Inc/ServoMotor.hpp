@@ -5,11 +5,6 @@
  *      Author: davi
  */
 #include "usart.h"
-#include "INST.h"
-#include "SCS.h"
-#include "SCSCL.h"
-#include "SMS_STS.h"
-#include "HLS.h"
 #include <stdio.h>
 
 #ifndef INC_SERVOMOTOR_HPP_
@@ -23,6 +18,7 @@
 #define MAX_RPM 50
 #define MAX_STEP_PER_S 3400
 
+#define TORQUE_REG 0x28
 #define OPER_SPE_REG 0x2E //2 bytes
 #define TARG_LOC_REG 0x2A
 #define CURR_LOC_REG 0x38
@@ -47,8 +43,8 @@ public:
 	~ServoMotor();
 	bool init();
 	bool rotate(uint16_t speed, int16_t degree);
-	void stop();
-public:
+	bool stop();
+private:
 	bool modeKnown_ = false;
 	UART_HandleTypeDef *uHandle_ = nullptr;
 	const uint8_t motorId_;
@@ -62,6 +58,7 @@ public:
 	bool readTwoBytes(uint8_t MemAddr, int16_t &out) const;
 	bool ensureStepMode();
 	bool makeUnlimitedAngles();
+	bool readAck(uint8_t* error = nullptr) const;
 
 	bool getMode(ServoMode &mode) const;
 	bool setMode(ServoMode mode);
