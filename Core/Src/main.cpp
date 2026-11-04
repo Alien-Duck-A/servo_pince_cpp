@@ -97,30 +97,20 @@ int main(void)
   l1.turn_on();
   HAL_Delay(1000);
   l1.turn_off();
-/*
-  uint8_t frame[] = {
-      0xFF, 0xFF,   // header
-      0x01,         // ID
-      0x09,         // length = 7 params + 2
-      0x03,         // WRITE DATA
-      0x2A,         // goal position address
-      0x00, 0x08,   // position = 2048 (little-endian)
-      0x00, 0x00,   // time = 0 (2 bytes)
-      0xE8, 0x03,   // speed = 1000
-      0xD5          // checksum
-  };
-  HAL_UART_Transmit(&huart6, frame, sizeof(frame), 200);
-*/
+  HAL_Delay(500);
+
 
   ServoMotor motor = ServoMotor(&huart6, 1);
-  if(motor.setMode(ServoMode::Step)) l1.turn_on();
-  HAL_Delay(1000);
-  if(motor.rotate(90, 20)) l1.set_brightness(50);
-  HAL_Delay(500);
-  if(motor.rotate(180, 20)) l1.set_brightness(0);
-  HAL_Delay(500);
-  l1.turn_on();
 
+  if(motor.init()) l1.turn_on();
+
+  motor.rotate(40, -360);
+  HAL_Delay(3000);
+  motor.rotate(40, 460);
+  HAL_Delay(3000);
+  motor.rotate(40, 360);
+  HAL_Delay(3000);
+  motor.rotate(40, 360);
   /* USER CODE END 2 */
 
   /* Infinite loop */
