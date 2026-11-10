@@ -21,7 +21,7 @@
 #define CURR_SPE_REG 0x3A
 #define CURR_CUR_REG 0x45
 
-#define MODE_REG 0x21
+#define OPER_MOD_REG 0x21
 #define LOCK_REG 0x37
 
 
@@ -29,21 +29,18 @@
 
 ServoMotor::ServoMotor(UART_HandleTypeDef* uartHandle, uint8_t id) : uHandle_(uartHandle), motorId_(id)
 {
-	this->setMode(ServoMode::Step);
+}
+
+bool ServoMotor::init(){
+	if(!this->setMode(ServoMode::Step)) return false;
 	this->motorMode_ = ServoMode::Step;
+	return true;
 }
 
 int16_t ServoMotor::bytesToInt(uint8_t low, uint8_t high) const {
 	uint16_t raw = (uint16_t(high) << 8) | low;
-	int16_t rInt = raw & 0x7FFF;
-	return (raw & 0x8000) ? -rInt : rInt;
+	return (raw & 0x8000) ? raw & 0x7FFF : -raw & 0x7FFF;
 }
-
-bool ServoMotor::setOperationMode(MotorMode mode){
-	uint8_t m = static_cast<uint8_t>(mode);
-	return writeAndAck(buildPacket(OPER_MOD_REG, &m, 1, WRITE));
-}
-
 
 void ServoMotor::degToStepAndTurn(const int degree, uint16_t* stepsR, int8_t* turnsR){
 	//minimum res angle == 0.087890625 == MAX_ANGLE/MAX_STEPS -> inverse for deg to step
@@ -119,7 +116,7 @@ void ServoMotor::stop(){
 
 bool ServoMotor::getMode(ServoMode &mode) const {
 	int16_t raw;
-	if (!readTwoBytes(MODE_REG, raw)) return false;
+	if (!readTwoBytes(OPER_MOD_REG, raw)) return false;
 	mode = static_cast<ServoMode>(raw & 0xFF);
 	return true;
 }
@@ -132,7 +129,7 @@ bool ServoMotor::setMode(ServoMode mode){
 
 	sendPacket(buildPacket(LOCK_REG, &unlock, 1, WRITE));
 	HAL_Delay(5);
-	sendPacket(buildPacket(MODE_REG, &value, 1, WRITE));
+	sendPacket(buildPacket(OPER_MOD_REG, &value, 1, WRITE));
 	HAL_Delay(5);
 	sendPacket(buildPacket(LOCK_REG, &lock, 1, WRITE));
 	HAL_Delay(5);
@@ -160,11 +157,11 @@ bool ServoMotor::readTwoBytes(uint8_t MemAddr, int16_t &out) const {
 	uint8_t count = 2;
 	Packet p = buildPacket(MemAddr, &count, 1, READ);
 
+	__HAL_UART_CLEAR_OREFLAG(uHandle_);
+	__HAL_UART_FLUSH_DRREGISTER(uHandle_);
 	this->sendPacket(p);
 
 	HAL_HalfDuplex_EnableReceiver(uHandle_);
-	__HAL_UART_CLEAR_OREFLAG(uHandle_);
-	__HAL_UART_FLUSH_DRREGISTER(uHandle_);
 
 	Packet rPac{};
 	uint8_t *rx = rPac.data;
@@ -181,20 +178,18 @@ bool ServoMotor::readTwoBytes(uint8_t MemAddr, int16_t &out) const {
 	}
 }
 
-bool ServoMotor::writeAndAck(const Packet& p) const{
-	if (p.pLen == 0) return false;
-
+bool ServoMotor::acknowledge() const{
+	HAL_HalfDuplex_EnableReceiver(this->uHandle_);
 	__HAL_UART_CLEAR_OREFLAG(this->uHandle_);
 	__HAL_UART_FLUSH_DRREGISTER(this->uHandle_);
-	sendPacket(p);
 
-	uint8_t rx[6];
-	if(HAL_UART_Receive(this->uHandle_, rx, sizeof(rx), 20) != HAL_OK) return false;
+	uint8_t p[6];
 
-	if (rx[0] != 0xFF || rx[1] != 0xFF) return false;
-	if (rx[2] != motorId_ || rx[3] != 2) return false;
-	if (uint8_t(~(rx[2] + rx[3] + rx[4])) != rx[5]) return false;
-	return rx[4] == 0;		// 0 = no error flags
+	if(HAL_UART_Receive(this->uHandle_, p, sizeof(p), 30) != HAL_OK) return false;
+	else if (p[0] != 0xFF || p[1] != 0xFF) return false;
+	else if (p[2] != this->motorId_);
+	else if (~(p[2] + p[3] + p[4]) != p[5]) return false;
+	return p[4] == 0;
 }
 
 Packet ServoMotor::buildPacket(uint8_t MemAddr, const uint8_t *data, uint8_t nData, uint8_t Fun) const {
@@ -237,7 +232,9 @@ bool ServoMotor::sendPacket(const Packet& p) const {
 
 
 	HAL_HalfDuplex_EnableTransmitter(uHandle_);
-	HAL_UART_Transmit(this->uHandle_, p.data, p.pLen, 50);
+	if(HAL_UART_Transmit(this->uHandle_, p.data, p.pLen, 50) != HAL_OK) return false;
+	if(p.data[4] != WRITE) return true;
+	return this->acknowledge();
 }
 
 ServoMotor::~ServoMotor() {

@@ -31,6 +31,7 @@ public:
 	ServoMotor() = delete;
 	ServoMotor(UART_HandleTypeDef* uartHandle, uint8_t motorId);
 	~ServoMotor();
+	bool init();
 
 	bool rotate(uint16_t speed, int degree);
 
@@ -47,7 +48,7 @@ public:
 	void degToStepAndTurn(const int degree, uint16_t* stepsR, int8_t* turnsR);
 	int16_t bytesToInt(uint8_t low, uint8_t high) const;
 	bool readTwoBytes(uint8_t MemAddr, int16_t &out) const;
-	bool setOperationMode(MotorMode mode);
+	bool acknowledge() const;
 
 	bool getMode(ServoMode &mode) const;
 	bool setMode(ServoMode mode);

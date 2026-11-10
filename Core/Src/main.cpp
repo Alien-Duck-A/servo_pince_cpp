@@ -120,6 +120,7 @@ int main(void)
 */
 
   ServoMotor motor = ServoMotor(&huart6, 1);
+  motor.init();
   if(motor.setMode(ServoMode::Step)) l1.turn_on();
   HAL_Delay(1000);
   if(motor.rotate(90, 20)) l1.set_brightness(50);
