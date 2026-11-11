@@ -18,12 +18,12 @@ ServoMotor::ServoMotor(UART_HandleTypeDef* uartHandle, UART_HandleTypeDef* debug
 {
 }
 
-void ServoMotor::sendUartMessage(const uint8_t* text, uint8_t len){
+void ServoMotor::sendUartMessage(const uint8_t* text, uint8_t len) const{
 	if (this->messageHandle_ == nullptr) return;
 	HAL_UART_Transmit(this->messageHandle_, text, len,100);
 }
 
-void ServoMotor::printPacket(const Packet &p){
+void ServoMotor::printPacket(const Packet &p) const {
 	sendUartMessage(p.data,p.pLen);
 }
 
@@ -120,7 +120,10 @@ bool ServoMotor::getMode(ServoMode &mode) const {
 	int16_t raw;
 	if (!readTwoBytes(MODE_REG, raw)) return false;
 	mode = static_cast<ServoMode>(raw & 0xFF);
-	this-
+	uint8_t rawBytes[2];
+	rawBytes[0] = raw >> 8;
+	rawBytes[1] = raw;
+	sendUartMessage(rawBytes, sizeof(rawBytes));
 	return true;
 }
 
@@ -178,7 +181,7 @@ bool ServoMotor::readTwoBytes(uint8_t MemAddr, int16_t &out) const {
 
 	Packet rPac{};
 	uint8_t *rx = rPac.data;
-	if (HAL_UART_Receive(this->uHandle_, rPac.data, 8, 1000) != HAL_OK){
+	if (HAL_UART_Receive(this->uHandle_, rPac.data, 8, 30) != HAL_OK){
 		return false;
 	}
 	if (rPac.data[0] != 0xff || rPac.data[1] != 0xff) {

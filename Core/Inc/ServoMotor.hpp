@@ -52,8 +52,8 @@ public:
 	const uint8_t motorId_;
 	ServoMode motorMode_;
 	//Driver attribute tb determined
-	void sendUartMessage(const uint8_t* text, uint8_t len);
-	void printPacket(const Packet& p);
+	void sendUartMessage(const uint8_t* text, uint8_t len) const;
+	void printPacket(const Packet& p) const;
 	Packet buildPacket(uint8_t MemAddr, const uint8_t *data, uint8_t nData, uint8_t Fun) const;
 	bool sendPacket(const Packet& p) const;
 	void rpmToStepSpeed(const uint16_t rpmSpeed, uint16_t* stepSpeedR);
