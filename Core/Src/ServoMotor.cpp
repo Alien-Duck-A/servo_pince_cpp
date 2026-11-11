@@ -13,6 +13,20 @@ ServoMotor::ServoMotor(UART_HandleTypeDef* uartHandle, uint8_t id) : uHandle_(ua
 {
 }
 
+ServoMotor::ServoMotor(UART_HandleTypeDef* uartHandle, UART_HandleTypeDef* debugger, uint8_t id) :
+		uHandle_(uartHandle), messageHandle_(debugger), motorId_(id)
+{
+}
+
+void ServoMotor::sendUartMessage(const uint8_t* text, uint8_t len){
+	if (this->messageHandle_ == nullptr) return;
+	HAL_UART_Transmit(this->messageHandle_, text, len,100);
+}
+
+void ServoMotor::printPacket(const Packet &p){
+	sendUartMessage(p.data,p.pLen);
+}
+
 int16_t ServoMotor::bytesToInt(uint8_t low, uint8_t high) const {
     return (int16_t)((high << 8) | low);
 }
@@ -60,45 +74,53 @@ bool ServoMotor::rotate(uint16_t rpmSpeed, int16_t degree){
 
 	if (!ensureStepMode()) return false;
 
-	//if(!this->stop()) return false;
-
 	degToStepAndTurn(degree, &steps, &turns);
 	rpmToStepSpeed(rpmSpeed, &stepSpeed);
 
 	if (steps == 0 && turns == 0) return false;
 
 	uint32_t total = (uint32_t)(turns < 0 ? -turns : turns) * MAX_STEPS + steps;
-	if (total > 0x7FFF) total = 0x7FFF;
+	if (total > 0x7FFF) total = 0x7FFF; //tous les bits mis a un sauf plus grand pcq utilise pour signe
 
 	uint16_t stepVal = (uint16_t)total;
-	if (degree < 0) stepVal |= 0x8000;
+	if (degree < 0) stepVal |= 0x8000; //pour indiquer direction counterclockwise
 
 	uint8_t buf[6] = {
-		(uint8_t)(stepVal & 0xFF),
+		(uint8_t)stepVal,
 		(uint8_t)(stepVal >> 8),
 		0x00,
 		0x00,
-		(uint8_t)(stepSpeed & 0xFF),
+		(uint8_t)stepSpeed,
 		(uint8_t)(stepSpeed >> 8)
 	};
-
-	return sendPacket(buildPacket(TARG_LOC_REG, buf, sizeof(buf), WRITE));
+	sendPacket(buildPacket(TARG_LOC_REG, buf, sizeof(buf), WRITE));
+	if(!readAck(nullptr)) return false;
+	uint8_t text[] = "rotating\r\n";
+	this->sendUartMessage(text, sizeof(text));
+	return true;
 }
 
 
 //sets speed to 0 and mode to stepMode
 bool ServoMotor::stop(){
-	uint8_t off = 0, on = 1;
+	uint8_t on = 0, off = 1;
 	if(!this->sendPacket(buildPacket(TORQUE_REG, &off, 1, WRITE))) return false;
-	HAL_Delay(20);
-	return sendPacket(buildPacket(TORQUE_REG, &on, 1, WRITE));
-	HAL_Delay(20);
+	if(!this->readAck(nullptr))return false;
+	if(!this->sendPacket(buildPacket(TORQUE_REG, &on, 1, WRITE))) return false;
+	if(!this->readAck(nullptr)) return false;
+
+	uint8_t message[] = "Stopping\r\n";
+	this->sendUartMessage(message, sizeof(message));
+	return true;
 }
+
+
 
 bool ServoMotor::getMode(ServoMode &mode) const {
 	int16_t raw;
 	if (!readTwoBytes(MODE_REG, raw)) return false;
 	mode = static_cast<ServoMode>(raw & 0xFF);
+	this-
 	return true;
 }
 

@@ -100,18 +100,18 @@ int main(void)
   HAL_Delay(500);
 
 
-  ServoMotor motor = ServoMotor(&huart6, 1);
+  ServoMotor motor = ServoMotor(&huart6, &huart2,1);
 
   if(motor.init()) l1.turn_on();
 
-  motor.rotate(50, -2879);
-  HAL_Delay(5000);
-  HAL_Delay(5000);
-  HAL_Delay(5000);
-  motor.rotate(50, 2979);
+  motor.rotate(10, -2700);
+  HAL_Delay(3000);
+  motor.stop();
+  HAL_Delay(3000);
+  motor.rotate(10, 500);
+  //if(!motor.rotate(25, 1000)) l1.turn_off();
   /* USER CODE END 2 */
 
-  l1.turn_off();
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
