@@ -6,6 +6,7 @@
  */
 #include "usart.h"
 #include <stdio.h>
+#include <cstdlib>
 
 #ifndef INC_SERVOMOTOR_HPP_
 #define INC_SERVOMOTOR_HPP_
