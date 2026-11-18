@@ -104,7 +104,7 @@ int main(void)
 
   if(motor.init()) l1.turn_on();
 
-//  motor.rotate(10, -2700);
+  motor.rotate(10, -2700);
 //  HAL_Delay(3000);
 //  motor.stop();
 //  HAL_Delay(3000);
@@ -112,6 +112,13 @@ int main(void)
   ServoMode mode;
   HAL_Delay(30);
   if(!motor.getMode(mode)) l1.turn_off();
+  HAL_Delay(30);
+  while(true){
+	  int16_t number;
+	  motor.getCurrent(number);
+	  HAL_Delay(1000);
+  }
+
 
   //if(!motor.rotate(25, 1000)) l1.turn_off();
   /* USER CODE END 2 */

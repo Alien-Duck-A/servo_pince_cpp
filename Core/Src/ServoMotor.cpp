@@ -6,6 +6,7 @@
  */
 
 #include <ServoMotor.hpp>
+#include <DebugPrinter.hpp>
 
 
 
@@ -164,16 +165,16 @@ bool ServoMotor::getSpeed(int16_t &speed) const{
 
 bool ServoMotor::getCurrent(int16_t &current) const{
 	if(!readTwoBytes(CURR_CUR_REG, current)) return false;
-	uint8_t buf[];
+	char buf[32];
 	uint8_t vals[3];
 	int16_t copy = current;
 	bool negative = current & 0x8000;
-	for (uint8_t i = 0; i < 3; i++){
-		vals[i] = std::abs(copy % 10) + 48;
-		copy /= 10;
-	}
-	uint8_t len = snprintf(buf, sizeof(buf), "Current: %d%d%d\r\n")
-	sendUartMessage(current, )
+//	for (uint8_t i = 0; i < 3; i++){
+//		vals[i] = std::abs(copy % 10) + 48;
+//		copy /= 10;
+//	}
+	uint8_t len = snprintf(buf, sizeof(buf), "Current: %d\r\n", (int*)current);
+	sendUartMessage((uint8_t*)buf, len);
 	return true;
 }
 
