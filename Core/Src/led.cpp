@@ -29,10 +29,12 @@ void led::set_step(uint8_t step){
 }
 
 void led::sendUartMessage(char* text, uint8_t len){
+	/*
 	if (uHandle == nullptr) return;
 	HAL_Delay(5);
 	HAL_UART_Transmit(uHandle, (uint8_t*)text, len,100);
 	HAL_Delay(5);
+	*/
 }
 
 void led::turn_on(){
