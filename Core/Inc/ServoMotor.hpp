@@ -28,6 +28,8 @@
 #define MODE_REG 0x21
 #define LOCK_REG 0x37
 
+#define PRIVATE public
+
 enum class ServoMode : uint8_t {
 	Position = 0, Speed = 1, Pwm = 2, Step = 3
 };
@@ -43,26 +45,32 @@ public:
 	ServoMotor(UART_HandleTypeDef* uartHandle, uint8_t motorId);
 	ServoMotor(UART_HandleTypeDef* uartHandle, UART_HandleTypeDef* debugger, uint8_t motorId);
 	~ServoMotor();
-	bool init();
-	bool rotate(uint16_t speed, int16_t degree);
-	bool stop();
-public:
+	virtual bool init() = 0;
+	virtual bool speedRotate(int16_t rpmSpeed) = 0;
+	virtual bool stepRotate(uint16_t rpmSpeed, int16_t degree) = 0;
+	virtual bool stop() = 0;
+
+PRIVATE:
 	bool modeKnown_ = false;
 	UART_HandleTypeDef *uHandle_ = nullptr;
 	UART_HandleTypeDef *messageHandle_ = nullptr;
 	const uint8_t motorId_;
 	ServoMode motorMode_;
-	//Driver attribute tb determined
+
+	void rpmToStepSpeed(const uint16_t rpmSpeed, uint16_t* stepSpeedR) const;
+	//To be put in the printer class
 	void sendUartMessage(const uint8_t* text, uint8_t len) const;
 	void printPacket(const Packet& p) const;
-	Packet buildPacket(uint8_t MemAddr, const uint8_t *data, uint8_t nData, uint8_t Fun) const;
-	bool sendPacket(const Packet& p) const;
-	void rpmToStepSpeed(const uint16_t rpmSpeed, uint16_t* stepSpeedR);
-	void degToStepAndTurn(const int degree, uint16_t* stepsR, int8_t* turnsR);
+
+	//don't think it's needed in SpeedServoMotor but not sure
+	bool makeUnlimitedAngles();
+
+	//needs to be checked to see if works in SpeedServoMotor
 	int16_t bytesToInt(uint8_t low, uint8_t high) const;
 	bool readTwoBytes(uint8_t MemAddr, int16_t &out) const;
-	bool ensureStepMode();
-	bool makeUnlimitedAngles();
+
+	Packet buildPacket(uint8_t MemAddr, const uint8_t *data, uint8_t nData, uint8_t Fun) const;
+	bool sendPacket(const Packet& p) const;
 	bool readAck(uint8_t* error = nullptr) const;
 
 	bool getMode(ServoMode &mode) const;
