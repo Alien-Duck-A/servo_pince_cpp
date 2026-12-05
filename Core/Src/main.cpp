@@ -26,6 +26,7 @@
 /* USER CODE BEGIN Includes */
 #include <led.hpp>
 #include <ServoMotor.hpp>
+#include <SpeedServoMotor.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -100,11 +101,11 @@ int main(void)
   HAL_Delay(500);
 
 
-  ServoMotor motor = ServoMotor(&huart6, &huart2,1);
+  SpeedServoMotor motor = SpeedServoMotor(&huart6, &huart2,1);
 
   if(motor.init()) l1.turn_on();
 
-  motor.rotate(10, -2700);
+  motor.speedRotate(50);
 //  HAL_Delay(3000);
 //  motor.stop();
 //  HAL_Delay(3000);
@@ -112,7 +113,12 @@ int main(void)
   ServoMode mode;
   HAL_Delay(30);
   if(!motor.getMode(mode)) l1.turn_off();
-  HAL_Delay(30);
+  HAL_Delay(2000);
+  motor.stop();
+  HAL_Delay(1000);
+  motor.speedRotate(-50);
+  HAL_Delay(500);
+  motor.stop();
   while(true){
 	  int16_t number;
 	  motor.getCurrent(number);
